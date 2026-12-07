@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Despensa">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icone-192.png">
+<link rel="apple-touch-icon" href="/icone-192.png">
+<title>Minha Despensa</title>
+<script src="/html5-qrcode.min.js" defer></script>
+<style>
+  :root{
+    --verde:#1f6f4a; --verde-claro:#e6f2ec; --fundo:#f6f5f1; --card:#fff;
+    --texto:#1d1d1b; --suave:#6b6b66; --borda:#e4e2dc; --alerta:#c2410c; --alerta-claro:#fdeee5;
+    --azul:#1d4ed8; --azul-claro:#e8eefc;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fundo);color:var(--texto);padding-bottom:84px}
+  header{background:var(--verde);color:#fff;padding:16px 16px 12px;position:sticky;top:0;z-index:5}
+  header .topo{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  header h1{margin:0;font-size:19px;white-space:nowrap}
+  header p{margin:4px 0 0;opacity:.85;font-size:13px}
+  #status{font-size:12px;background:rgba(255,255,255,.16);border-radius:20px;padding:4px 10px;white-space:nowrap;cursor:pointer;border:0;color:#fff}
+  main{max-width:640px;margin:0 auto;padding:14px}
+  .tela{display:none}.tela.ativa{display:block}
+
+  .busca{display:flex;gap:8px;margin-bottom:12px}
+  input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:-2px}
+  input:not([type=checkbox]),select{font:inherit;padding:11px 12px;border:1px solid var(--borda);border-radius:10px;background:#fff;width:100%}
+  button{font:inherit;border:0;border-radius:10px;padding:11px 14px;cursor:pointer}
+  .btn{background:var(--verde);color:#fff;font-weight:600;white-space:nowrap}
+  .btn2{background:var(--verde-claro);color:var(--verde);font-weight:600}
+  .btn-sem{background:transparent;color:var(--suave);text-decoration:underline;padding:6px}
+  .largo{width:100%}
+
+  .item{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .item.baixo{border-color:#f3c4a8;background:var(--alerta-claro)}
+  .item .info{flex:1;min-width:0;cursor:pointer}
+  .item .nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .sub{font-size:12px;color:var(--suave)}
+  .item.baixo .sub{color:var(--alerta)}
+  .ctrl{display:flex;align-items:center;gap:6px}
+  .ctrl button{width:38px;height:38px;padding:0;font-size:20px;background:var(--verde-claro);color:var(--verde)}
+  .qtd{min-width:52px;text-align:center;font-weight:700}
+  .qtd small{display:block;font-weight:400;font-size:11px;color:var(--suave)}
+
+  .vazio{text-align:center;color:var(--suave);padding:40px 10px}
+  .card{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 6px;font-size:16px}
+  .card p{margin:0 0 10px;color:var(--suave);font-size:14px}
+  #leitor{border-radius:12px;overflow:hidden;margin-bottom:10px}
+  .linha{display:flex;gap:8px;align-items:center}
+  .msg{padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:12px}
+  .msg.erro{background:var(--alerta-claro);color:var(--alerta)}
+  .msg.ok{background:var(--verde-claro);color:var(--verde)}
+  .msg.info{background:var(--azul-claro);color:var(--azul)}
+
+  .pend{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--borda)}
+  .pend:first-of-type{border-top:0}
+  .pend .info{flex:1;font-size:14px}
+  .pend .info small{display:block;color:var(--suave)}
+
+  .rev{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .rev .orig{font-size:12px;color:var(--suave);font-family:ui-monospace,monospace;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+  .rev .campos{display:grid;grid-template-columns:1fr 78px 70px;gap:6px}
+  .rev.fora{opacity:.45}
+  .tag{font-size:11px;background:var(--verde-claro);color:var(--verde);border-radius:6px;padding:1px 6px;font-family:system-ui;white-space:nowrap}
+
+  .hist{font-size:14px;padding:8px 0;border-top:1px solid var(--borda);display:flex;justify-content:space-between;gap:8px}
+  .hist small{color:var(--suave)}
+  .hist > span:last-child, .hist > b{white-space:nowrap}
+  .mais{color:var(--verde);font-weight:600}.menos{color:var(--alerta);font-weight:600}
+
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--borda);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+  nav button{flex:1;background:none;border-radius:0;padding:10px 4px 12px;color:var(--suave);font-size:12px}
+  nav button b{display:block;font-size:20px;margin-bottom:2px}
+  nav button.ativa{color:var(--verde);font-weight:600}
+  .contador{background:var(--alerta);color:#fff;border-radius:9px;font-size:10px;padding:1px 6px;margin-left:3px}
+
+  dialog{border:0;border-radius:14px;padding:18px;width:min(92vw,420px)}
+  dialog::backdrop{background:rgba(0,0,0,.35)}
+  dialog h3{margin:0 0 12px}
+  dialog label{display:block;font-size:13px;color:var(--suave);margin:10px 0 4px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+  #login{position:fixed;inset:0;background:var(--verde);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+  #login .caixa{background:#fff;border-radius:16px;padding:24px;width:min(100%,360px)}
+  #login h2{margin:0 0 4px}
+  #login p{margin:0 0 16px;color:var(--suave);font-size:14px}
+  #login label{display:block;font-size:13px;color:var(--suave);margin:12px 0 4px}
+  #pin{font-size:22px;letter-spacing:6px;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" style="display:none">
+  <form class="caixa" onsubmit="entrar(event)">
+    <h2>🧺 Minha Despensa</h2>
+    <p>Digite o PIN da casa. Você só precisa fazer isso uma vez em cada celular.</p>
+    <label>PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <label>Seu nome (aparece no histórico)</label>
+    <input id="quem-login" placeholder="Ex: Felipe" maxlength="40">
+    <div id="login-msg" style="margin-top:12px"></div>
+    <button class="btn largo" style="margin-top:12px" id="btn-entrar">Entrar</button>
+  </form>
+</div>
+
+<header>
+  <div class="topo">
+    <h1>🧺 Minha Despensa</h1>
+    <button id="status" onclick="sync(true)">—</button>
+  </div>
+  <p id="resumo">—</p>
+</header>
+
+<main>
+  <div id="aviso-migrar"></div>
+
+  <!-- DESPENSA -->
+  <section id="t-despensa" class="tela ativa">
+    <div class="busca">
+      <input id="filtro" placeholder="Buscar produto..." oninput="render()">
+      <button class="btn" onclick="abrirNovo()">+ Novo</button>
+    </div>
+    <div id="lista"></div>
+  </section>
+
+  <!-- COMPRAR -->
+  <section id="t-acabando" class="tela">
+    <div class="card">
+      <h2>Lista de compras</h2>
+      <p>Produtos que acabaram ou estão abaixo do mínimo que você definiu.</p>
+    </div>
+    <div id="lista-acabando"></div>
+  </section>
+
+  <!-- CUPOM -->
+  <section id="t-cupom" class="tela">
+    <div id="cupom-msg"></div>
+
+    <div id="cupom-inicio">
+      <div class="card" id="card-pendentes" style="display:none">
+        <h2>🧾 Cupons lidos</h2>
+        <p>Cupons lidos sem internet ficam aqui e são buscados sozinhos quando o celular conectar.</p>
+        <div id="lista-pendentes"></div>
+      </div>
+      <div class="card">
+        <h2>📷 Ler o QR Code do cupom</h2>
+        <p>Aponte a câmera para o QR Code no final do cupom. Funciona mesmo sem internet.</p>
+        <div id="leitor"></div>
+        <button class="btn largo" id="btn-camera" onclick="ligarCamera()">Abrir câmera</button>
+      </div>
+      <div class="card">
+        <h2>🖼️ Ou mande uma foto</h2>
+        <p>Tire uma foto bem de perto do QR Code, com boa luz.</p>
+        <input type="file" accept="image/*" onchange="lerFoto(this)">
+      </div>
+      <div class="card">
+        <h2>🔗 Ou cole o link</h2>
+        <div class="linha">
+          <input id="link-manual" placeholder="https://...fazenda...gov.br/...">
+          <button class="btn" onclick="novoCupom(document.getElementById('link-manual').value)">Ler</button>
+        </div>
+        <button class="btn-sem" onclick="carregarExemplo()">Testar com um cupom de exemplo</button>
+      </div>
+    </div>
+
+    <div id="cupom-revisao" style="display:none">
+      <div class="card">
+        <h2 id="rev-titulo">Confira os produtos</h2>
+        <p>Ajuste o nome como você quer ver na despensa. Na próxima compra o app já lembra sozinho. Desmarque o que não é da despensa (ex: sacola).</p>
+        <div id="rev-aviso"></div>
+      </div>
+      <div id="rev-lista"></div>
+      <datalist id="nomes"></datalist>
+      <div class="linha" style="margin-top:12px">
+        <button class="btn2" onclick="fecharRevisao()">Voltar</button>
+        <button class="btn largo" onclick="confirmarRevisao()">Adicionar à despensa</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIS -->
+  <section id="t-mais" class="tela">
+    <div class="card">
+      <h2>Gastos no mercado</h2>
+      <p>Somado a partir dos cupons lidos.</p>
+      <div id="gastos">Carregando...</div>
+    </div>
+    <div class="card">
+      <h2>Histórico</h2>
+      <p>Últimas entradas e saídas da despensa.</p>
+      <div id="historico">Carregando...</div>
+    </div>
+    <div class="card">
+      <h2>Este celular</h2>
+      <p id="info-aparelho"></p>
+      <div class="linha">
+        <button class="btn2 largo" onclick="exportar()">Baixar cópia (JSON)</button>
+        <button class="btn2 largo" onclick="sair()">Sair</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="ativa" data-t="despensa" onclick="ir('despensa')"><b>🧺</b>Despensa</button>
+  <button data-t="acabando" onclick="ir('acabando')"><b>🛒</b>Comprar<span id="cont" class="contador" style="display:none"></span></button>
+  <button data-t="cupom" onclick="ir('cupom')"><b>🧾</b>Cupom<span id="cont-cupom" class="contador" style="display:none"></span></button>
+  <button data-t="mais" onclick="ir('mais')"><b>📊</b>Mais</button>
+</nav>
+
+<!-- Editar / novo produto -->
+<dialog id="dlg">
+  <h3 id="dlg-titulo">Novo produto</h3>
+  <label>Nome</label>
+  <input id="f-nome" placeholder="Ex: Leite integral">
+  <div class="grid2">
+    <div><label>Quantidade</label><input id="f-qtd" type="number" step="any" min="0" value="1"></div>
+    <div><label>Unidade</label>
+      <select id="f-un"><option>UN</option><option>KG</option><option>G</option><option>L</option><option>ML</option><option>PCT</option><option>CX</option><option>LATA</option></select>
+    </div>
+  </div>
+  <label>Avisar quando tiver menos de (opcional)</label>
+  <input id="f-min" type="number" step="any" min="0" placeholder="Ex: 2">
+  <div class="linha" style="margin-top:16px">
+    <button class="btn-sem" id="f-excluir" onclick="excluir()" style="color:var(--alerta)">Excluir</button>
+    <span style="flex:1"></span>
+    <button class="btn2" onclick="dlg.close()">Cancelar</button>
+    <button class="btn" onclick="salvarProduto()">Salvar</button>
+  </div>
+</dialog>
+
+<script>
+/* =====================================================================
+   COMO FUNCIONA O OFFLINE
+   - "servidor": a última versão da despensa que veio do banco
+   - "fila": tudo que foi feito neste celular e ainda não chegou no banco
+   - A tela mostra servidor + fila. Quando tem internet, a fila é enviada,
+     o banco devolve a versão atualizada (com o que os outros celulares
+     fizeram) e a fila esvazia.
+   ===================================================================== */
+const L = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
+let token    = L.get("d_token", null);
+let quem     = L.get("d_quem", "");
+let servidor = L.get("d_servidor", { produtos: [], depara: {}, cuponsLidos: [] });
+let fila     = L.get("d_fila", []);
+let cupons   = L.get("d_cupons", []);   // cupons lidos: aguardando internet / prontos pra conferir
+let ultimoSync = L.get("d_ultimo", 0);
+let db = { produtos: [], depara: {}, cuponsLidos: [] };
+let sincronizando = false, semInternet = false, timerSync = null;
+
+const novoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString("pt-BR");
+const reais = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const baixo = p => p.qtd <= 0 || (p.minimo > 0 && p.qtd < p.minimo);
+const passo = p => ["KG","L"].includes(p.unidade) ? 0.5 : (["G","ML"].includes(p.unidade) ? 100 : 1);
+const r3 = n => Math.round(n * 1000) / 1000;
+const chaveDoLink = link => (String(link).match(/\d{44}/) || [null])[0];
+
+/* ---------- estado = servidor + fila ---------- */
+function aplicarLocal(estado, op) {
+  const p = id => estado.produtos.find(x => x.id === id);
+  switch (op.tipo) {
+    case "criar": if (!p(op.produto.id)) estado.produtos.push({ ...op.produto, qtd: 0 }); break;
+    case "mov": { const x = p(op.produto_id); if (x) x.qtd = Math.max(0, r3(x.qtd + op.delta)); break; }
+    case "editar": { const x = p(op.produto_id); if (x) Object.assign(x, { nome: op.nome, unidade: op.unidade, minimo: op.minimo }); break; }
+    case "excluir": estado.produtos = estado.produtos.filter(x => x.id !== op.produto_id); break;
+    case "depara": estado.depara[op.chave] = { nome: op.nome, unidade: op.unidade, ignorar: op.ignorar }; break;
+    case "cupom": if (op.cupom.chave) estado.cuponsLidos.push(op.cupom.chave); break;
+  }
+}
+function derivar() {
+  db = JSON.parse(JSON.stringify(servidor));
+  db.cuponsLidos = db.cuponsLidos || [];
+  fila.forEach(op => aplicarLocal(db, op));
+}
+function registrar(...ops) {
+  ops.forEach(op => { op.id = novoId(); op.em = new Date().toISOString(); op.quem = quem; fila.push(op); });
+  L.set("d_fila", fila);
+  derivar(); render(); atualizarStatus();
+  agendarSync(600);
+}
+
+/* ---------- conversa com o servidor ---------- */
+async function api(caminho, opcoes = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const r = await fetch(caminho, {
+      ...opcoes, signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+    });
+    let corpo = {};
+    try { corpo = await r.json(); } catch {}
+    if (!r.ok) { const e = new Error(corpo.erro || "Erro " + r.status); e.status = r.status; e.dados = corpo; throw e; }
+    return corpo;
+  } catch (e) {
+    if (!e.status) e.offline = true;   // não chegou no servidor: sem internet
+    throw e;
+  } finally { clearTimeout(t); }
+}
+
+function agendarSync(ms = 0) { clearTimeout(timerSync); timerSync = setTimeout(sync, ms); }
+
+async function sync(manual) {
+  if (!token || sincronizando) return;
+  sincronizando = true; atualizarStatus();
+  const enviando = fila.slice();
+  try {
+    const r = await api("/api/sync", { method: "POST", body: JSON.stringify({ ops: enviando }) });
+    servidor = { produtos: r.produtos, depara: r.depara, cuponsLidos: r.cuponsLidos };
+    const enviados = new Set(enviando.map(o => o.id));
+    fila = fila.filter(o => !enviados.has(o.id));
+    ultimoSync = Date.now(); semInternet = false;
+    L.set("d_servidor", servidor); L.set("d_fila", fila); L.set("d_ultimo", ultimoSync);
+    if (r.falhas?.length) console.warn("Alterações recusadas pelo servidor:", r.falhas);
+  } catch (e) {
+    if (e.status === 401) { sincronizando = false; return sair(true); }
+    semInternet = !!e.offline;
+    if (manual && !e.offline) alert(e.message);
+  } finally {
+    sincronizando = false;
+    derivar(); render(); atualizarStatus();
+  }
+  processarCupons();
+  if (fila.length && !semInternet) agendarSync(1500);
+}
+
+function atualizarStatus() {
+  const el = document.getElementById("status");
+  if (sincronizando) el.textContent = "⏳ Sincronizando…";
+  else if (fila.length && semInternet) el.textContent = `📴 Offline · ${fila.length} pendente${fila.length > 1 ? "s" : ""}`;
+  else if (semInternet) el.textContent = "📴 Offline";
+  else if (fila.length) el.textContent = `⏳ ${fila.length} pendente${fila.length > 1 ? "s" : ""}`;
+  else el.textContent = ultimoSync ? "✓ Sincronizado" : "—";
+}
+
+/* ---------- login ---------- */
+async function entrar(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("login-msg");
+  const btn = document.getElementById("btn-entrar");
+  btn.disabled = true; msg.innerHTML = "";
+  try {
+    const r = await api("/api/login", { method: "POST", body: JSON.stringify({ pin: document.getElementById("pin").value }) });
+    token = r.token; L.set("d_token", token);
+    quem = document.getElementById("quem-login").value.trim(); L.set("d_quem", quem);
+    document.getElementById("login").style.display = "none";
+    iniciar();
+  } catch (e) {
+    msg.innerHTML = `<div class="msg erro">${esc(e.offline ? "Sem internet. Para entrar pela primeira vez precisa de conexão." : e.message)}</div>`;
+  } finally { btn.disabled = false; }
+}
+function sair(expirou) {
+  if (!expirou && fila.length && !confirm(`Ainda há ${fila.length} alteração(ões) que não chegaram no banco. Sair mesmo assim?`)) return;
+  if (!expirou && !confirm("Sair deste celular?")) return;
+  token = null; L.del("d_token");
+  if (!expirou) { fila = []; servidor = { produtos: [], depara: {}, cuponsLidos: [] }; cupons = [];
+    ["d_fila","d_servidor","d_cupons","d_ultimo"].forEach(L.del); }
+  mostrarLogin(expirou ? "O PIN da casa mudou. Entre de novo (suas alterações pendentes foram mantidas)." : "");
+}
+function mostrarLogin(aviso) {
+  document.getElementById("login").style.display = "flex";
+  document.getElementById("quem-login").value = quem;
+  document.getElementById("login-msg").innerHTML = aviso ? `<div class="msg info">${esc(aviso)}</div>` : "";
+}
+
+/* ---------- navegação e tela ---------- */
+function ir(t) {
+  document.querySelectorAll(".tela").forEach(s => s.classList.toggle("ativa", s.id === "t-" + t));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("ativa", b.dataset.t === t));
+  if (t !== "cupom") desligarCamera();
+  if (t === "mais") carregarHistorico();
+  render();
+}
+
+function linhaProduto(p) {
+  return `<div class="item ${baixo(p) ? "baixo" : ""}">
+    <div class="info" onclick="abrirEditar('${p.id}')">
+      <div class="nome">${esc(p.nome)}</div>
+      <div class="sub">${p.qtd <= 0 ? "Acabou" : (baixo(p) ? "Acabando · mínimo " + fmt(p.minimo) : (p.minimo ? "Mínimo " + fmt(p.minimo) : "Toque pra editar"))}</div>
+    </div>
+    <div class="ctrl">
+      <button onclick="mudar('${p.id}',-1)" aria-label="Tirar">−</button>
+      <div class="qtd">${fmt(p.qtd)}<small>${esc(p.unidade)}</small></div>
+      <button onclick="mudar('${p.id}',1)" aria-label="Pôr">+</button>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const f = norm(document.getElementById("filtro").value);
+  const prods = [...db.produtos].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const vis = prods.filter(p => !f || norm(p.nome).includes(f));
+
+  document.getElementById("lista").innerHTML = vis.length
+    ? vis.map(linhaProduto).join("")
+    : `<div class="vazio">${db.produtos.length ? "Nada encontrado." : "Sua despensa está vazia.<br>Adicione produtos pelo botão <b>+ Novo</b> ou leia um cupom fiscal na aba <b>Cupom</b>."}</div>`;
+
+  const acab = prods.filter(baixo);
+  document.getElementById("lista-acabando").innerHTML = acab.length
+    ? acab.map(linhaProduto).join("") : `<div class="vazio">Nada acabando por enquanto. 👌</div>`;
+
+  contador("cont", acab.length);
+  contador("cont-cupom", cupons.filter(c => c.status === "pronto").length);
+  document.getElementById("resumo").textContent =
+    `${db.produtos.length} produto${db.produtos.length === 1 ? "" : "s"} · ${acab.length} pra comprar`;
+  document.getElementById("info-aparelho").textContent =
+    `Conectado como ${quem || "(sem nome)"}. ` + (ultimoSync ? `Última sincronização: ${new Date(ultimoSync).toLocaleString("pt-BR")}.` : "");
+  renderCupons();
+  avisoMigracao();
+}
+function contador(id, n) { const c = document.getElementById(id); c.style.display = n ? "inline" : "none"; c.textContent = n; }
+
+function mudar(id, sinal) {
+  const p = db.produtos.find(x => x.id === id); if (!p) return;
+  if (sinal < 0 && p.qtd <= 0) return;
+  const delta = sinal < 0 ? -Math.min(passo(p), p.qtd) : passo(p);
+  registrar({ tipo: "mov", produto_id: id, delta: r3(delta), origem: "manual" });
+}
+
+/* ---------- novo / editar ---------- */
+const dlg = document.getElementById("dlg");
+let editando = null;
+const $ = id => document.getElementById(id);
+
+function abrirNovo() {
+  editando = null;
+  $("dlg-titulo").textContent = "Novo produto";
+  $("f-nome").value = $("filtro").value; $("f-qtd").value = 1; $("f-un").value = "UN"; $("f-min").value = "";
+  $("f-excluir").style.display = "none";
+  dlg.showModal();
+}
+function abrirEditar(id) {
+  const p = db.produtos.find(x => x.id === id); if (!p) return;
+  editando = id;
+  $("dlg-titulo").textContent = "Editar produto";
+  $("f-nome").value = p.nome; $("f-qtd").value = p.qtd;
+  if (![...$("f-un").options].some(o => o.value === p.unidade)) $("f-un").add(new Option(p.unidade, p.unidade));
+  $("f-un").value = p.unidade; $("f-min").value = p.minimo || "";
+  $("f-excluir").style.display = "";
+  dlg.showModal();
+}
+function salvarProduto() {
+  const nome = $("f-nome").value.trim();
+  if (!nome) { $("f-nome").style.borderColor = "var(--alerta)"; return $("f-nome").focus(); }
+  const qtd = Math.max(0, parseFloat($("f-qtd").value) || 0);
+  const unidade = $("f-un").value, minimo = parseFloat($("f-min").value) || 0;
+
+  if (editando) {
+    const p = db.produtos.find(x => x.id === editando);
+    const ops = [];
+    if (p.nome !== nome || p.unidade !== unidade || (p.minimo || 0) !== minimo)
+      ops.push({ tipo: "editar", produto_id: p.id, nome, unidade, minimo });
+    if (r3(qtd - p.qtd)) ops.push({ tipo: "mov", produto_id: p.id, delta: r3(qtd - p.qtd), origem: "ajuste" });
+    if (ops.length) registrar(...ops);
+  } else {
+    const existe = db.produtos.find(x => norm(x.nome) === norm(nome));
+    if (existe) { if (qtd) registrar({ tipo: "mov", produto_id: existe.id, delta: qtd, origem: "manual" }); }
+    else {
+      const id = novoId();
+      const ops = [{ tipo: "criar", produto: { id, nome, unidade, minimo } }];
+      if (qtd) ops.push({ tipo: "mov", produto_id: id, delta: qtd, origem: "manual" });
+      registrar(...ops);
+    }
+  }
+  dlg.close();
+}
+function excluir() {
+  const p = db.produtos.find(x => x.id === editando);
+  if (!p || !confirm(`Excluir "${p.nome}" da despensa?`)) return;
+  registrar({ tipo: "excluir", produto_id: p.id });
+  dlg.close();
+}
+
+/* ---------- cupom: leitura do QR (funciona offline) ---------- */
+let camera = null;
+
+async function ligarCamera() {
+  if (camera) return desligarCamera();
+  if (!window.Html5Qrcode) return mostrarMsg("Leitor ainda carregando, tente de novo em instantes.", "erro");
+  try {
+    camera = new Html5Qrcode("leitor");
+    $("btn-camera").textContent = "Fechar câmera";
+    await camera.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 },
+      texto => { desligarCamera(); novoCupom(texto); });
+  } catch {
+    camera = null; $("btn-camera").textContent = "Abrir câmera";
+    mostrarMsg("Não consegui abrir a câmera. Verifique a permissão do navegador ou use a opção de foto.", "erro");
+  }
+}
+function desligarCamera() {
+  if (!camera) return;
+  const c = camera; camera = null;
+  c.stop().catch(() => {}).finally(() => c.clear());
+  $("btn-camera").textContent = "Abrir câmera";
+}
+async function lerFoto(input) {
+  const arq = input.files[0]; input.value = "";
+  if (!arq) return;
+  mostrarMsg("Procurando o QR Code na foto...", "info");
+  try {
+    const leitor = new Html5Qrcode("leitor");
+    const texto = await leitor.scanFile(arq, false);
+    leitor.clear();
+    novoCupom(texto);
+  } catch {
+    mostrarMsg("Não achei o QR Code na foto. Tente uma foto mais de perto, reta e com boa luz.", "erro");
+  }
+}
+
+function novoCupom(link) {
+  link = (link || "").trim();
+  if (!link) return mostrarMsg("Cole o link do cupom.", "erro");
+  $("link-manual").value = "";
+  const chave = chaveDoLink(link);
+  if (chave && cupons.some(c => c.chave === chave)) return mostrarMsg("Esse cupom já está na lista abaixo.", "info");
+  if (chave && db.cuponsLidos.includes(chave) &&
+      !confirm("Esse cupom já foi lançado na despensa antes. Ler de novo mesmo assim?")) return;
+  cupons.push({ id: novoId(), link, chave, status: "aguardando", lidoEm: Date.now() });
+  L.set("d_cupons", cupons);
+  mostrarMsg("Cupom lido! Buscando os produtos...", "info");
+  render();
+  processarCupons(true);
+}
+
+let processando = false;
+async function processarCupons(mostrar) {
+  if (processando || !token) return;
+  processando = true;
+  try {
+    for (const c of cupons.filter(x => x.status === "aguardando")) {
+      try {
+        c.dados = await api("/api/nfce?url=" + encodeURIComponent(c.link));
+        c.status = "pronto"; delete c.erro;
+        if (mostrar) { mostrarMsg(""); abrirRevisao(c.id); }
+      } catch (e) {
+        if (e.offline) { semInternet = true;
+          if (mostrar) mostrarMsg("📴 Sem internet agora. O cupom ficou guardado e será lido sozinho quando o celular conectar.", "info");
+          break; }
+        if (e.status === 401) break;
+        if (!e.dados?.tentarDeNovo) { c.status = "erro"; c.erro = e.message; }
+        if (mostrar) mostrarMsg(e.message, "erro");
+      }
+      L.set("d_cupons", cupons);
+    }
+  } finally { processando = false; render(); atualizarStatus(); }
+}
+
+function renderCupons() {
+  $("card-pendentes").style.display = cupons.length ? "" : "none";
+  $("lista-pendentes").innerHTML = cupons.map(c => {
+    const quando = new Date(c.lidoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    const desc = c.status === "pronto" ? `${esc(c.dados.loja || "Cupom")} · ${c.dados.itens.length} produto(s)`
+      : c.status === "erro" ? esc(c.erro) : "Aguardando internet…";
+    return `<div class="pend"><div class="info">${desc}<small>Lido em ${quando}</small></div>
+      ${c.status === "pronto" ? `<button class="btn" onclick="abrirRevisao('${c.id}')">Conferir</button>` : ""}
+      <button class="btn-sem" onclick="removerCupom('${c.id}')">Remover</button></div>`;
+  }).join("");
+}
+function removerCupom(id) {
+  if (!confirm("Remover esse cupom da lista? Os produtos dele não serão lançados.")) return;
+  cupons = cupons.filter(c => c.id !== id); L.set("d_cupons", cupons); render();
+}
+function mostrarMsg(txt, tipo) { $("cupom-msg").innerHTML = txt ? `<div class="msg ${tipo}">${esc(txt)}</div>` : ""; }
+
+/* ---------- cupom: conferência + nomes aprendidos ---------- */
+let revisao = [], cupomAtual = null;
+const bonito = s => s.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+
+function abrirRevisao(id) {
+  cupomAtual = cupons.find(c => c.id === id); if (!cupomAtual) return;
+  const dados = cupomAtual.dados;
+  const junto = {};
+  dados.itens.forEach(it => {
+    const chave = norm(it.nome);
+    if (junto[chave]) { junto[chave].qtd = r3(junto[chave].qtd + (it.qtd || 1)); junto[chave].valor += it.valorTotal || 0; return; }
+    const a = db.depara[chave];
+    junto[chave] = {
+      chave, original: it.nome,
+      nome: a?.nome || bonito(it.nome),
+      qtd: it.qtd || 1, valor: it.valorTotal || 0,
+      unidade: a?.unidade || it.unidade || "UN",
+      incluir: a ? !a.ignorar : true, conhecido: !!a,
+    };
+  });
+  revisao = Object.values(junto);
+
+  $("nomes").innerHTML = db.produtos.map(p => `<option value="${esc(p.nome)}">`).join("");
+  const conhecidos = revisao.filter(r => r.conhecido).length;
+  $("rev-titulo").textContent = `${dados.loja ? dados.loja + " · " : ""}${revisao.length} produto(s)` +
+    (conhecidos ? ` · ${conhecidos} reconhecido(s)` : "");
+  const jaLido = dados.jaLido || (cupomAtual.chave && db.cuponsLidos.includes(cupomAtual.chave));
+  $("rev-aviso").innerHTML = jaLido ? `<div class="msg erro">⚠️ Esse cupom já foi lançado antes. Confirmar vai somar os produtos de novo.</div>` : "";
+  desenharRevisao();
+  mostrarMsg("");
+  $("cupom-inicio").style.display = "none";
+  $("cupom-revisao").style.display = "";
+  window.scrollTo(0, 0);
+}
+function desenharRevisao() {
+  $("rev-lista").innerHTML = revisao.map((r, i) => `
+    <div class="rev ${r.incluir ? "" : "fora"}">
+      <div class="orig">
+        <label><input type="checkbox" ${r.incluir ? "checked" : ""} onchange="revisao[${i}].incluir=this.checked;desenharRevisao()"> ${esc(r.original)}</label>
+        ${r.conhecido ? '<span class="tag">reconhecido</span>' : ""}
+      </div>
+      <div class="campos">
+        <input list="nomes" value="${esc(r.nome)}" oninput="revisao[${i}].nome=this.value" placeholder="Nome na despensa">
+        <input type="number" step="any" min="0" value="${r.qtd}" oninput="revisao[${i}].qtd=parseFloat(this.value)||0">
+        <input value="${esc(r.unidade)}" oninput="revisao[${i}].unidade=this.value.toUpperCase()">
+      </div>
+    </div>`).join("");
+}
+function confirmarRevisao() {
+  const c = cupomAtual; if (!c) return;
+  const cupomId = novoId();
+  const ops = [{ tipo: "cupom", cupom: { id: cupomId, chave: c.chave, loja: c.dados.loja, total: c.dados.total } }];
+  const criados = {};
+  let n = 0;
+  revisao.forEach(r => {
+    if (!r.incluir) { ops.push({ tipo: "depara", chave: r.chave, nome: r.nome, unidade: r.unidade, ignorar: true }); return; }
+    const nome = r.nome.trim(); if (!nome || r.qtd <= 0) return;
+    let p = db.produtos.find(x => norm(x.nome) === norm(nome)) || criados[norm(nome)];
+    if (!p) {
+      p = { id: novoId(), nome, unidade: r.unidade || "UN", minimo: 0 };
+      criados[norm(nome)] = p;
+      ops.push({ tipo: "criar", produto: p });
+    }
+    ops.push({ tipo: "mov", produto_id: p.id, delta: r3(r.qtd), origem: "cupom", cupom_id: cupomId, valor: r.valor || null });
+    ops.push({ tipo: "depara", chave: r.chave, nome: p.nome, unidade: p.unidade, ignorar: false });
+    n++;
+  });
+  registrar(...ops);
+  cupons = cupons.filter(x => x.id !== c.id); L.set("d_cupons", cupons);
+  fecharRevisao();
+  mostrarMsg(`✅ ${n} produto(s) adicionados à despensa.`, "ok");
+  render();
+}
+function fecharRevisao() {
+  revisao = []; cupomAtual = null;
+  $("cupom-revisao").style.display = "none";
+  $("cupom-inicio").style.display = "";
+}
+function carregarExemplo() {
+  const c = { id: novoId(), link: "", chave: null, status: "pronto", lidoEm: Date.now(), dados: {
+    loja: "MERCADO EXEMPLO LTDA", total: 87.4, itens: [
+      { nome: "LT INTEG ITALAC 1L", qtd: 6, unidade: "UN", valorTotal: 27.54 },
+      { nome: "ARROZ T1 CAMIL 5KG", qtd: 1, unidade: "UN", valorTotal: 24.9 },
+      { nome: "FEIJAO CAR KICALDO 1KG", qtd: 2, unidade: "UN", valorTotal: 15.98 },
+      { nome: "BANANA PRATA KG", qtd: 1.235, unidade: "KG", valorTotal: 8.63 },
+      { nome: "PAP HIG NEVE 12UN", qtd: 1, unidade: "PCT", valorTotal: 10.15 },
+      { nome: "SACOLA PLAST", qtd: 2, unidade: "UN", valorTotal: 0.2 },
+    ] } };
+  cupons.push(c); L.set("d_cupons", cupons);
+  abrirRevisao(c.id);
+}
+
+/* ---------- histórico e gastos (precisa de internet) ---------- */
+async function carregarHistorico() {
+  try {
+    const r = await api("/api/historico");
+    $("gastos").innerHTML = r.meses.length ? r.meses.map(m => {
+      const [a, mes] = m.mes.split("-");
+      const nome = new Date(+a, +mes - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      return `<div class="hist"><span>${nome}<br><small>${m.cupons} cupom(ns)</small></span><b>${reais(m.total)}</b></div>`;
+    }).join("") : "<small>Nenhum cupom lido ainda.</small>";
+    const origens = { manual: "", ajuste: "ajuste", cupom: "cupom" };
+    $("historico").innerHTML = r.movimentacoes.length ? r.movimentacoes.map(m => `
+      <div class="hist"><span>${esc(m.nome)}<br><small>${new Date(m.feito_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+        ${m.quem ? "· " + esc(m.quem) : ""} ${origens[m.origem] ? "· " + origens[m.origem] : ""} ${m.loja ? "· " + esc(m.loja) : ""}</small></span>
+        <span class="${m.delta > 0 ? "mais" : "menos"}">${m.delta > 0 ? "+" : "−"}${fmt(Math.abs(m.delta))} ${esc(m.unidade)}</span></div>`).join("")
+      : "<small>Nada ainda.</small>";
+  } catch (e) {
+    const t = e.offline ? "<small>📴 Precisa de internet para ver.</small>" : `<small>${esc(e.message)}</small>`;
+    $("gastos").innerHTML = t; $("historico").innerHTML = t;
+  }
+}
+
+function exportar() {
+  const blob = new Blob([JSON.stringify({ exportadoEm: new Date().toISOString(), ...db }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "despensa-copia.json"; a.click();
+}
+
+/* ---------- importar da primeira versão (só no celular) ---------- */
+function avisoMigracao() {
+  const antiga = L.get("despensa_v1", null);
+  const el = $("aviso-migrar");
+  if (!antiga?.produtos?.length || L.get("d_migrado", false)) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="msg info">Encontrei ${antiga.produtos.length} produto(s) da versão anterior neste celular.
+    <button class="btn" style="margin-top:8px" onclick="migrar()">Levar pro banco de dados</button>
+    <button class="btn-sem" onclick="L.set('d_migrado',true);render()">Ignorar</button></div>`;
+}
+function migrar() {
+  const antiga = L.get("despensa_v1", {});
+  const ops = [];
+  (antiga.produtos || []).forEach(p => {
+    const existe = db.produtos.find(x => norm(x.nome) === norm(p.nome));
+    const id = existe ? existe.id : novoId();
+    if (!existe) ops.push({ tipo: "criar", produto: { id, nome: p.nome, unidade: p.unidade || "UN", minimo: p.min || 0 } });
+    if (p.qtd > 0) ops.push({ tipo: "mov", produto_id: id, delta: p.qtd, origem: "ajuste" });
+  });
+  Object.entries(antiga.depara || {}).forEach(([chave, d]) =>
+    ops.push({ tipo: "depara", chave, nome: d.nome, unidade: d.unidade, ignorar: !!d.ignorar }));
+  L.set("d_migrado", true);
+  if (ops.length) registrar(...ops); else render();
+}
+
+/* ---------- início ---------- */
+function iniciar() {
+  derivar(); render(); atualizarStatus();
+  sync();
+}
+window.addEventListener("online", () => agendarSync(300));
+window.addEventListener("offline", () => { semInternet = true; atualizarStatus(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) agendarSync(300); });
+setInterval(() => { if (!document.hidden) sync(); }, 45000);
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+derivar(); render();
+if (token) iniciar(); else mostrarLogin();
+</script>
+</body>
+</html>

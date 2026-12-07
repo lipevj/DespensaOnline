@@ -63,6 +63,8 @@
   .pend .info{flex:1;font-size:14px}
   .pend .info small{display:block;color:var(--suave)}
 
+  .passos{margin:6px 0 10px;padding-left:20px;font-size:14px;color:var(--texto)}
+  .passos li{margin-bottom:4px}
   .rev{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:10px 12px;margin-bottom:8px}
   .rev .orig{font-size:12px;color:var(--suave);font-family:ui-monospace,monospace;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
   .rev .campos{display:grid;grid-template-columns:1fr 78px 70px;gap:6px}
@@ -99,6 +101,7 @@
 <!-- LOGIN -->
 <div id="login" style="display:none">
   <form class="caixa" onsubmit="entrar(event)">
+    <div style="float:right;font-size:11px;color:var(--suave)">v2.5</div>
     <h2>🧺 Minha Despensa</h2>
     <p>Digite o PIN da casa. Você só precisa fazer isso uma vez em cada celular.</p>
     <label>PIN</label>
@@ -115,7 +118,7 @@
     <h1>🧺 Minha Despensa</h1>
     <button id="status" onclick="sync(true)">—</button>
   </div>
-  <p id="resumo">—</p>
+  <p><span id="resumo">—</span> <span id="versao" style="opacity:.6;font-size:11px;margin-left:6px"></span></p>
 </header>
 
 <main>
@@ -166,6 +169,7 @@
           <input id="link-manual" placeholder="https://...fazenda...gov.br/...">
           <button class="btn" onclick="novoCupom(document.getElementById('link-manual').value)">Ler</button>
         </div>
+        <button class="btn-sem" onclick="colarCupom(null)">Já copiei o texto da página da nota</button><br>
         <button class="btn-sem" onclick="carregarExemplo()">Testar com um cupom de exemplo</button>
       </div>
     </div>
@@ -215,6 +219,19 @@
   <button data-t="mais" onclick="ir('mais')"><b>📊</b>Mais</button>
 </nav>
 
+<!-- Colar texto da página da SEFAZ -->
+<dialog id="dlg-colar">
+  <h3>Colar o texto do cupom</h3>
+  <p style="margin:0 0 10px;color:var(--suave);font-size:14px">Segure o dedo na caixa abaixo e toque em <b>Colar</b>.</p>
+  <textarea id="txt-colar" rows="8" style="width:100%;font:inherit;font-size:13px;padding:10px;border:1px solid var(--borda);border-radius:10px"></textarea>
+  <div id="colar-msg" style="margin-top:8px"></div>
+  <div class="linha" style="margin-top:12px">
+    <span style="flex:1"></span>
+    <button class="btn2" onclick="dlgColar.close()">Cancelar</button>
+    <button class="btn" onclick="lerTextoColado()">Ler produtos</button>
+  </div>
+</dialog>
+
 <!-- Editar / novo produto -->
 <dialog id="dlg">
   <h3 id="dlg-titulo">Novo produto</h3>
@@ -245,6 +262,7 @@
      o banco devolve a versão atualizada (com o que os outros celulares
      fizeram) e a fila esvazia.
    ===================================================================== */
+const VERSAO_APP = "2.5";
 const L = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -434,6 +452,7 @@ function mudar(id, sinal) {
 
 /* ---------- novo / editar ---------- */
 const dlg = document.getElementById("dlg");
+const dlgColar = document.getElementById("dlg-colar");
 let editando = null;
 const $ = id => document.getElementById(id);
 
@@ -488,14 +507,25 @@ function excluir() {
 
 /* ---------- cupom: leitura do QR (funciona offline) ---------- */
 let camera = null;
+// Leitor configurado pra QR denso de cupom: usa o leitor nativo do celular quando existe
+const novoLeitor = () => new Html5Qrcode("leitor", {
+  verbose: false,
+  formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+  experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+});
 
 async function ligarCamera() {
   if (camera) return desligarCamera();
   if (!window.Html5Qrcode) return mostrarMsg("Leitor ainda carregando, tente de novo em instantes.", "erro");
   try {
-    camera = new Html5Qrcode("leitor");
+    camera = novoLeitor();
     $("btn-camera").textContent = "Fechar câmera";
-    await camera.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 },
+    mostrarMsg("Aproxime até o QR Code ocupar quase todo o quadrado. Segure firme por 2 segundos.", "info");
+    await camera.start({ facingMode: "environment" }, {
+        fps: 15,
+        qrbox: (w, h) => { const t = Math.floor(Math.min(w, h) * 0.85); return { width: t, height: t }; },
+        videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] },
+      },
       texto => { desligarCamera(); novoCupom(texto); });
   } catch {
     camera = null; $("btn-camera").textContent = "Abrir câmera";
@@ -513,7 +543,7 @@ async function lerFoto(input) {
   if (!arq) return;
   mostrarMsg("Procurando o QR Code na foto...", "info");
   try {
-    const leitor = new Html5Qrcode("leitor");
+    const leitor = novoLeitor();
     const texto = await leitor.scanFile(arq, false);
     leitor.clear();
     novoCupom(texto);
@@ -527,7 +557,11 @@ function novoCupom(link) {
   if (!link) return mostrarMsg("Cole o link do cupom.", "erro");
   $("link-manual").value = "";
   const chave = chaveDoLink(link);
-  if (chave && cupons.some(c => c.chave === chave)) return mostrarMsg("Esse cupom já está na lista abaixo.", "info");
+  const repetido = chave && cupons.find(c => c.chave === chave);
+  if (repetido) {
+    if (repetido.status === "erro") { repetido.status = "colar"; repetido.link = link; L.set("d_cupons", cupons); render(); }
+    return mostrarMsg("Esse cupom já está na lista \"Cupons lidos\" acima. Siga os passos nele.", "info");
+  }
   if (chave && db.cuponsLidos.includes(chave) &&
       !confirm("Esse cupom já foi lançado na despensa antes. Ler de novo mesmo assim?")) return;
   cupons.push({ id: novoId(), link, chave, status: "aguardando", lidoEm: Date.now() });
@@ -552,8 +586,9 @@ async function processarCupons(mostrar) {
           if (mostrar) mostrarMsg("📴 Sem internet agora. O cupom ficou guardado e será lido sozinho quando o celular conectar.", "info");
           break; }
         if (e.status === 401) break;
-        if (!e.dados?.tentarDeNovo) { c.status = "erro"; c.erro = e.message; }
-        if (mostrar) mostrarMsg(e.message, "erro");
+        // A SEFAZ não deixou o servidor ler (ex: SP bloqueia robôs): você abre e cola
+        c.status = "colar"; c.erro = e.message;
+        if (mostrar) mostrarMsg("A SEFAZ não deixou o app ler esse cupom sozinho. Siga os 2 passos no cupom abaixo.", "info");
       }
       L.set("d_cupons", cupons);
     }
@@ -564,6 +599,17 @@ function renderCupons() {
   $("card-pendentes").style.display = cupons.length ? "" : "none";
   $("lista-pendentes").innerHTML = cupons.map(c => {
     const quando = new Date(c.lidoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    if (c.status === "colar" || c.status === "erro") return `<div class="pend" style="display:block">
+      <div class="info">Esse cupom precisa de 2 passos:<small>Lido em ${quando}</small></div>
+      <ol class="passos">
+        <li>Toque em <b>Abrir página</b>. Na página que abrir, segure o dedo num texto → <b>Selecionar tudo</b> → <b>Copiar</b>.</li>
+        <li>Volte aqui e toque em <b>Colar</b>.</li>
+      </ol>
+      <div class="linha">
+        <a class="btn2 largo" style="text-align:center;text-decoration:none;border-radius:10px;padding:11px" href="${esc(c.link)}" target="_blank" rel="noopener">1. Abrir página</a>
+        <button class="btn largo" onclick="colarCupom('${c.id}')">2. Colar</button>
+      </div>
+      <button class="btn-sem" onclick="removerCupom('${c.id}')">Remover</button></div>`;
     const desc = c.status === "pronto" ? `${esc(c.dados.loja || "Cupom")} · ${c.dados.itens.length} produto(s)`
       : c.status === "erro" ? esc(c.erro) : "Aguardando internet…";
     return `<div class="pend"><div class="info">${desc}<small>Lido em ${quando}</small></div>
@@ -571,6 +617,66 @@ function renderCupons() {
       <button class="btn-sem" onclick="removerCupom('${c.id}')">Remover</button></div>`;
   }).join("");
 }
+/* ---------- colar o texto da página da SEFAZ (sem IA) ---------- */
+const numBR = t => { const l = String(t || "").replace(/[^\d,.-]/g, ""); const n = parseFloat(l.includes(",") ? l.replace(/\./g, "").replace(",", ".") : l); return Number.isFinite(n) ? n : 0; };
+
+function parseTextoNfce(txt) {
+  const t = String(txt || "").replace(/\r/g, "").replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ");
+  const re = /\(\s*C[óo]d(?:igo)?\.?:?\s*([^)]*)\)\s*Qtde\.?:?\s*([\d.,]+)\s*UN:?\s*([A-Za-zÀ-ú]{1,6})\s*Vl\.?\s*Unit\.?:?\s*([\d.,]+)(?:\s*Vl\.?\s*Total\s*:?\s*([\d.,]+))?/gi;
+  const itens = [];
+  let fim = 0, m;
+  while ((m = re.exec(t))) {
+    const linhas = t.slice(fim, m.index).split("\n").map(x => x.trim()).filter(Boolean);
+    fim = re.lastIndex;
+    const nome = (linhas.pop() || "").trim();
+    if (!nome) continue;
+    const qtd = numBR(m[2]), vu = numBR(m[4]);
+    itens.push({ nome, codigo: m[1].trim(), qtd, unidade: m[3].toUpperCase(), valorUnit: vu,
+      valorTotal: m[5] ? numBR(m[5]) : Math.round(qtd * vu * 100) / 100 });
+  }
+  const linhas = t.split("\n").map(x => x.trim()).filter(Boolean);
+  const iCnpj = linhas.findIndex(x => /CNPJ/i.test(x));
+  const loja = iCnpj > 0 ? linhas[iCnpj - 1].replace(/CNPJ.*$/i, "").trim() : "";
+  const mTotal = /Valor\s+a\s+pagar\s*R?\$?:?\s*([\d.,]+)/i.exec(t);
+  const total = mTotal ? numBR(mTotal[1]) : Math.round(itens.reduce((s, i) => s + i.valorTotal, 0) * 100) / 100;
+  const mChave = /(?:\d{4}\s?){11}/.exec(t);
+  const chave = mChave ? mChave[0].replace(/\s/g, "") : null;
+  return { loja, total, itens, chave };
+}
+
+let colarAlvo = null;
+async function colarCupom(id) {
+  colarAlvo = id;
+  let txt = "";
+  try { txt = await navigator.clipboard.readText(); } catch {}
+  if (txt && usarTextoColado(txt, true)) return;
+  $("txt-colar").value = txt || "";
+  $("colar-msg").innerHTML = "";
+  dlgColar.showModal();
+}
+function lerTextoColado() { usarTextoColado($("txt-colar").value, false); }
+
+function usarTextoColado(txt, silencioso) {
+  const dados = parseTextoNfce(txt);
+  if (!dados.itens.length) {
+    if (!silencioso) $("colar-msg").innerHTML = `<div class="msg erro">Não achei produtos nesse texto. Abra a página do cupom, use <b>Selecionar tudo</b> e <b>Copiar</b>, e cole de novo.</div>`;
+    return false;
+  }
+  let c = colarAlvo ? cupons.find(x => x.id === colarAlvo) : null;
+  if (!c) {
+    if (dados.chave && cupons.some(x => x.chave === dados.chave)) c = cupons.find(x => x.chave === dados.chave);
+    else { c = { id: novoId(), link: "", chave: dados.chave, lidoEm: Date.now() }; cupons.push(c); }
+  }
+  c.chave = c.chave || dados.chave;
+  c.dados = { ...dados, chave: c.chave };
+  c.status = "pronto"; delete c.erro;
+  L.set("d_cupons", cupons);
+  if (dlgColar.open) dlgColar.close();
+  mostrarMsg("");
+  abrirRevisao(c.id);
+  return true;
+}
+
 function removerCupom(id) {
   if (!confirm("Remover esse cupom da lista? Os produtos dele não serão lançados.")) return;
   cupons = cupons.filter(c => c.id !== id); L.set("d_cupons", cupons); render();
@@ -730,8 +836,18 @@ window.addEventListener("offline", () => { semInternet = true; atualizarStatus()
 document.addEventListener("visibilitychange", () => { if (!document.hidden) agendarSync(300); });
 setInterval(() => { if (!document.hidden) sync(); }, 45000);
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  // Quando sai versão nova do app, recarrega sozinho uma vez pra já usar ela
+  const tinhaVersao = !!navigator.serviceWorker.controller;
+  let recarregou = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!tinhaVersao || recarregou) return;
+    recarregou = true; location.reload();
+  });
+  navigator.serviceWorker.register("/sw.js").then(r => r.update()).catch(() => {});
+}
 
+document.getElementById("versao").textContent = "v" + VERSAO_APP;
 derivar(); render();
 if (token) iniciar(); else mostrarLogin();
 </script>

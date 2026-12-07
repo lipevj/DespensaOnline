@@ -1,6 +1,6 @@
 // "Service worker": guarda o app no celular pra ele abrir mesmo sem internet.
 // Quando publicar uma versão nova, troque o número abaixo.
-const VERSAO = "despensa-v2.0";
+const VERSAO = "despensa-v2.5";
 const ARQUIVOS = ["/", "/index.html", "/html5-qrcode.min.js", "/manifest.webmanifest", "/icone-192.png", "/icone-512.png"];
 
 self.addEventListener("install", e => {
